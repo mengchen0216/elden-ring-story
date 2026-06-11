@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>艾尔登法环 · 灰烬史诗</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'Garamond', 'Times New Roman', serif;
+            background: #080502;
+            color: #eeddcc;
+            overflow-x: hidden;
+            position: relative;
+        }
+        .ash-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            background: radial-gradient(circle at 30% 40%, #1a1008 0%, #020100 100%);
+            background-blend-mode: overlay;
+        }
+        #spark-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+            position: relative;
+            z-index: 2;
+        }
+        .pages-container {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr;
+            min-height: 70vh;
+        }
+        .page {
+            grid-column: 1 / 2;
+            grid-row: 1 / 2;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.45s cubic-bezier(0.2, 0.9, 0.4, 1.1), transform 0.45s cubic-bezier(0.2, 0.9, 0.4, 1.1), visibility 0s 0.45s;
+            transform: scale(0.98);
+            will-change: opacity, transform;
+        }
+        .page.active {
+            visibility: visible;
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 0.45s cubic-bezier(0.2, 0.9, 0.4, 1.1), transform 0.45s cubic-bezier(0.2, 0.9, 0.4, 1.1), visibility 0s 0s;
+        }
+        .card-grid {
+            display: flex;
+            gap: 2.5rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            margin: 2.5rem 0;
+        }
+        .card {
+            background: rgba(15, 12, 9, 0.92);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(200, 160, 70, 0.5);
+            border-radius: 32px;
+            padding: 2rem 1.8rem;
+            width: 300px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .card:hover { transform: translateY(-6px); border-color: #e5b03c; background: rgba(25, 18, 12, 0.96); }
+        .card h3 { color: #e5b03c; margin-bottom: 0.8rem; font-size: 1.6rem; }
+        .back-btn {
+            background: linear-gradient(135deg, #b58b3c, #7a5a2e);
+            color: #1a120b;
+            padding: 0.5rem 1.5rem;
+            border-radius: 40px;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 1.5rem;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .back-btn:hover { background: linear-gradient(135deg, #e5b03c, #b58b3c); transform: translateX(-4px); }
+        .timeline-item {
+            background: rgba(15, 12, 9, 0.92);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(200, 160, 70, 0.4);
+            border-radius: 20px;
+            padding: 0.8rem 1.2rem;
+            margin-bottom: 1rem;
+        }
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #e5b03c;
+        }
+        .timeline-header span:last-child { transition: transform 0.25s; display: inline-block; }
+        .timeline-header.rotated span:last-child { transform: rotate(180deg); }
+        .timeline-detail {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 1.2s cubic-bezier(0.33, 1, 0.68, 1);
+            font-size: 1rem;
+            line-height: 1.7;
+            color: #ddd0bc;
+        }
+        .timeline-detail.show { max-height: 4000px; margin-top: 0.8rem; padding-top: 0.5rem; border-top: 1px dashed rgba(200,160,70,0.5); }
+        .ending-panel {
+            background: rgba(15, 12, 9, 0.92);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(200, 160, 70, 0.4);
+            border-radius: 24px;
+            margin: 1rem 0;
+            padding: 0.5rem 1.2rem;
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        .ending-panel img { width: 80px; height: 80px; object-fit: cover; border-radius: 16px; border: 1px solid #e5b03c; background: #0a0603; }
+        .ending-content { flex: 1; }
+        .ending-title {
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #e5b03c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.8rem 0;
+            cursor: pointer;
+        }
+        .ending-title span:last-child { transition: transform 0.25s; display: inline-block; }
+        .ending-title.rotated span:last-child { transform: rotate(180deg); }
+        .ending-detail {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 1.2s cubic-bezier(0.33, 1, 0.68, 1);
+            color: #ddd0bc;
+            font-size: 1rem;
+            line-height: 1.7;
+        }
+        .ending-detail.show { max-height: 2000px; padding-bottom: 1rem; border-top: 1px dashed rgba(200,160,70,0.5); }
+        .char-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.2rem;
+            justify-content: center;
+            margin: 1.5rem 0;
+        }
+        .char-card {
+            background: rgba(15, 12, 9, 0.92);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(200, 160, 70, 0.4);
+            border-radius: 20px;
+            width: 220px;
+            padding: 1rem;
+            text-align: center;
+        }
+        .char-card img { width: 90px; height: 90px; object-fit: cover; border-radius: 50%; border: 2px solid #e5b03c; margin-bottom: 0.5rem; background: #0a0603; }
+        .char-card.important { cursor: pointer; border-color: #e5b03c; background: rgba(25, 18, 12, 0.96); }
+        .char-card.important:hover { transform: scale(1.02); }
+        .char-card strong { color: #e5b03c; display: block; font-size: 1.1rem; }
+        .char-card p { font-size: 0.8rem; display: none; margin-top: 0.5rem; }
+        .char-card:hover p { display: block; }
+        .event-card {
+            background: rgba(15, 12, 9, 0.92);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(200, 160, 70, 0.4);
+            border-radius: 24px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            border-left: 4px solid #e5b03c;
+        }
+        .event-card img { width: 90px; height: 90px; object-fit: cover; border-radius: 16px; border: 1px solid #e5b03c; background: #0a0603; }
+        .event-content { flex: 1; }
+        .event-card h3 { color: #e5b03c; margin-bottom: 0.3rem; }
+        .event-card p { font-size: 1rem; line-height: 1.7; }
+        .detail-container {
+            background: rgba(15, 12, 9, 0.95);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(200, 160, 70, 0.5);
+            border-radius: 32px;
+            padding: 2rem;
+            margin-top: 1rem;
+        }
+        .detail-header { display: flex; gap: 1.5rem; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .detail-header img { width: 120px; height: 120px; object-fit: cover; border-radius: 60px; border: 2px solid #e5b03c; background: #0a0603; }
+        .detail-title { font-size: 2rem; color: #e5b03c; border-left: 4px solid #e5b03c; padding-left: 1rem; }
+        .detail-subtitle { color: #b58b3c; font-style: italic; margin-top: 0.2rem; padding-left: 1rem; }
+        .detail-section { margin: 1.5rem 0; }
+        .detail-section h3 { color: #e5b03c; margin-bottom: 0.5rem; border-bottom: 1px solid rgba(200,160,70,0.3); display: inline-block; }
+        .relation-graph {
+            background: #1a120b;
+            border-radius: 24px;
+            padding: 1rem;
+            margin-top: 1rem;
+            text-align: center;
+        }
+        .hero {
+            background: linear-gradient(115deg, rgba(0,0,0,0.8), rgba(0,0,0,0.6)), url('https://shared.st.dl.eccdnx.com/store_item_assets/steam/apps/1245620/ss_cb9445da232527daf9b7d1d2fcc60fe213f0d7ba.1920x1080.jpg?t=1718923242') center/cover no-repeat;
+            border-radius: 36px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            border: 1px solid rgba(200,160,70,0.5);
+        }
+        .hero h1 { color: #e5b03c; font-size: 2.2rem; }
+        h1, h2 { color: #e5b03c; margin: 1rem 0; border-left: 4px solid #e5b03c; padding-left: 1rem; }
+        footer { text-align: center; padding: 1.5rem; background: rgba(0,0,0,0.5); color: #b58b3c; margin-top: 2rem; }
+        @media (max-width: 700px) { .card { width: 90%; } .event-card, .ending-panel, .detail-header { flex-direction: column; text-align: center; } }
+    </style>
+</head>
+<body>
+<div class="ash-bg"></div>
+<canvas id="spark-canvas"></canvas>
+<div class="container">
+    <div class="pages-container">
+        <!-- 主页 -->
+        <div id="homePage" class="page active">
+            <div class="hero"><h1>艾尔登法环 · 灰烬史诗</h1><p>听啊，旅人，让我为你讲述破碎时代的故事——黄金律法崩解，半神争战，褪色者归来，成为艾尔登之王，或燃尽一切。</p></div>
+            <div class="card-grid">
+                <div class="card" data-nav="timeline"><h3>⏳ 时代长歌</h3><p>从宇宙初啼到褪色者归来<br>十余个纪元的悲欢</p></div>
+                <div class="card" data-nav="characters"><h3>👥 英雄诗篇</h3><p>十二位决定命运的半神与神人<br>点击查看完整关系图谱</p></div>
+                <div class="card" data-nav="events"><h3>⚔️ 大事件录</h3><p>黑刀之夜、破碎战争、亵渎与救赎<br>命运转折的瞬间</p></div>
+                <div class="card" data-nav="endings"><h3>🌙 结局抉择</h3><p>六种结局，六种对世界的回答<br>成为王，或燃尽一切</p></div>
+            </div>
+            <footer style="background:transparent;">✨ 触碰羊皮卷，聆听史诗 ✨</footer>
+        </div>
+
+        <!-- ================= 剧情时间轴（10个时代，每段约500-800字） ================= -->
+        <div id="timelinePage" class="page">
+            <button class="back-btn" data-back="home">← 返回歌谣之始</button>
+            <h1>⏳ 时代长歌 · 交界地编年史</h1>
+            <div class="timeline">
+                <div class="timeline-item"><div class="timeline-header"><span>🌌 创世之初 · 五大能量的降临</span><span>▼</span></div><div class="timeline-detail">在无始无终的虚空中，五股宇宙能量先后将目光投向交界地。无上意志，金黄色生命之火，投下黄金流星化为艾尔登兽——这是生命意志的源头。猩红腐败，深红的熵之母，从大地裂缝渗出，代表无序与混沌。星月同盟，银蓝群星与两轮月亮（白月与暗月），洒下辉石与魔法。失色太阳，黑白色死亡之眼，为众生刻下命定之死，所有生物终有一死的法则由此确立。黑暗虚空，紫色重力法则，宇宙基本物理的具现。这五大能量相互纠缠、碰撞，在交界地中心形成了“生命熔炉”。熔炉不是实体，而是原始能量互相结合的状态，它开始演化最初的原始生命。熔炉的核心特征是“百相”——生物身上随机长出角、尾、翼等多余器官，在远古被视为神圣，后被视为诅咒。熔炉的沸腾，就是世界的第一声啼哭。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>🐉 古龙时代 · 天空之城的陨落</span><span>▼</span></div><div class="timeline-detail">生命熔炉最先演化出的强大物种就是古龙。它们的皮肤由坚硬岩石构成，拥有不朽的生命，使用红色雷电——古龙雷。古龙王普拉顿桑克斯拥有多个头翼，是百相特征的极致体现，被无上意志敕封为第一代“艾尔登之王”，掌管古龙法环。兽人在古龙王的赐福下进化出智慧，建造了天空之城法姆亚兹拉，崇拜古龙，学习使用雷电与风暴。然而，叁指——癫火的疯神，憎恨文明，认为生命应回归熔炉整体。叁指说服无上意志降下陨石，黑暗弃子艾斯提用紫色重力砸碎了天空之城。古龙王在毁灭中躲入时空漩涡，在破碎城市的中心永恒等待。古龙文明崩溃，大部分古龙失去岩石皮肤和永生，退化为普通龙。龙族后代受环境影响衍生出冰龙、辉石龙、岩浆龙等亚种。从此，交界地的天空再无王者，只有破碎的遗迹在云中哀鸣。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>🌙 诺克斯文明 · 永恒之城的反抗</span><span>▼</span></div><div class="timeline-detail">在古龙统治地表的同时，另一批生命在地底发展出了诺克斯文明。他们是月之民，信仰星月势力，使用银色泪滴创造人造生命——白金之子的前身就源于此。诺克斯人建立了宏伟的无名永恒之城，发明了猎杀指头刀——一种可以伤害无上意志指头的禁忌武器。他们还制造了巨大的“椅子神”（人造神祇的失败实验），并崇拜群星中的“黑夜之王”。诺克斯人拥有极高的科技水平，会制造仿身泪滴、人造生命，甚至研究命定之死。无上意志发现诺克斯人的反抗后极度震怒，派出黑暗弃子艾斯提彻底摧毁了无名永恒之城，将整座城市砸入地底。幸存者沿地底河流分裂为两脉：诺克隆恩信仰黑夜之王，诺克史黛拉追随暗月。他们在地底绘制虚假的星空，用椅子神慰藉自己。从此，永恒之城成为传说，只有银色泪滴偶尔爬上地表模仿生者的模样。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>⚔️ 神人大战 · 玛莉卡与宵色眼眸女王</span><span>▼</span></div><div class="timeline-detail">双指与叁指分裂后，各自挑选代理人。双指选中了来自阴影之地的稀人女子——玛莉卡，她拥有成为艾尔登法环容器的潜力；叁指选中了宵色眼眸女王，她在格密尔火山建立狩猎神祇教派，手下神皮使徒穿着人皮缝制的衣服，使用黑焰燃烧半神。宵色眼眸女王的初衷可能是消灭强者以创造平等世界，但叁指的真实意图是毁灭所有生命回归熔炉。两军对垒，玛莉卡凭借忠诚的影子野兽玛利喀斯——一只巨大的狼形野兽，获得了胜利。她封印了宵色眼眸女王的命定之死，将其化为死亡卢恩，交由玛利喀斯看守。黄金律法由此建立：命定之死被移除，生物不再自然死亡，而是通过归树系统在黄金树中轮回。叁指被封印在王城下水道深处，宵眼女王失踪，神皮使徒四散。神人大战标志着双指势力全面压倒叁指，无上意志的意志得以通过黄金律法执行。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>🏆 初始王葛弗雷 · 征服战争</span><span>▼</span></div><div class="timeline-detail">为了巩固黄金律法，玛莉卡需要一位强大的艾尔登之王。她选中了来自蛮荒地的酋长荷莱露，赐名葛弗雷。葛弗雷率领熔炉骑士、圆桌英雄发动征服战争，统一交界地。北伐巨人战争：巨人族使用恶神火焰抵御，葛弗雷率军击败巨人，仅留一只火焰巨人看守火焰大锅。玛莉卡故意留下后门，只有“火种少女”才能点燃。南征风暴王：在宁姆格福击败史东薇尔城的风暴王，征服南部地区，失乡骑士被放逐。西征古龙战争：古龙袭击王城，葛德文英勇作战，与古龙弗尔桑克斯化敌为友，战后古龙信仰融入黄金树文明。征服完成后，玛莉卡突然剥夺葛弗雷及所有战士的赐福，将他们驱逐出交界地，成为首批“褪色者”。实际上这是玛莉卡“弑神计划”的第一步：将这些强者的灵魂备份在黄金树中，等待未来复活，用于推翻无上意志。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>🔨 拉达冈时代 · 红发英雄的悲剧</span><span>▼</span></div><div class="timeline-detail">葛弗雷被放逐后，玛莉卡的另一个自我“拉达冈”成为第二代艾尔登之王。拉达冈代表黄金律法的“神性”，拥有红发（被认为是火焰巨人的诅咒，也可能暗示猩红腐败感染）。他曾率军进攻利耶尼亚，与卡利亚王室的满月女王蕾娜菈相遇并相爱，两人结婚，生下拉塔恩、拉卡德和菈妮。拉达冈研究魔法，试图完善黄金律法，甚至与魔法学院合作，建立了拉达冈的黄金律法基本主义。然而，玛莉卡的计划需要拉达冈回到王城。拉达冈无情地抛弃了蕾娜菈，将琥珀卵（内含无缘诞生者的大卢恩）留给她作为补偿。蕾娜菈精神失常，日夜研究琥珀卵试图创造生命，只造出了脆弱的幼年学徒。魔法学院趁机发动叛乱，卡利亚王室衰落。拉达冈回到王城后，与玛莉卡“自交”生下了孪生子米凯拉和玛莲妮亚，两人天生残疾：米凯拉永远幼年，玛莲妮亚被猩红腐败寄生。拉达冈与玛莉卡的一体两面成为黄金律法最大的漏洞——神有人性，而人性会反抗神性。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>🥀 米凯拉的圣树 · 纯净黄金之梦</span><span>▼</span></div><div class="timeline-detail">米凯拉是玛莉卡和拉达冈自交之子，被称为“最可怕的神人”。他永远保持孩童模样，无法长大，但拥有超凡智慧。他妹妹玛莲妮亚被猩红腐败折磨，米凯拉誓言根除外在神祇的干扰。他提出“纯净黄金”学说，研究猩红腐败、癫火等外在神祇，并制作了纯净金针（可以压制腐败和癫火）。为了创造一个包容所有边缘种族（白金之子、混种、结晶人等）的新律法，米凯拉用自己的鲜血灌溉圣树，希望圣树取代黄金树。米凯拉还创造了另一身份“托莉娜”，能催眠他人进入梦境，通过梦境探索阴影之地。然而圣树生长畸形，米凯拉意识到自己需要原始之血（真实之母）的力量。于是他策划“鲜血阴谋”，故意被鲜血君王蒙格掳走。蒙格将米凯拉带到诺克隆恩附近的古王朝遗迹，建立蒙格温王朝，不断向米凯拉的眠茧注入咒血，希望米凯拉成为新神，自己做艾尔登之王。但米凯拉始终沉睡，等待“丰饶律法”的诞生。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>🗡️ 黑刀之夜 · 黄金陨落</span><span>▼</span></div><div class="timeline-detail">菈妮厌恶黄金律法，渴望自由。她与黑刀刺客（稀人女性）合作，从黑剑玛利喀斯处偷走部分死亡卢恩，打造出可以杀死半神的黑刀。在一个没有月光的夜晚，黑刀刺客同时袭击多名半神，首要目标是“黄金”葛德文。葛德文被杀死后，由于命定之死不全，他的灵魂死亡但肉体不灭，成为“死王子”，被埋葬在深根底层的大树根下。他的尸体诅咒通过树根污染了归树系统，导致死诞者出现——这些人既不能正常死亡也不能归树，成为不死怪物。菈妮同时用黑刀杀死了自己的肉身，将灵魂注入一具人偶（以她的老师雪魔女蕾娜为形象），以此摆脱双指对她的控制。葛德文之死直接导致艾尔登法环出现裂痕，玛莉卡顺势砸碎法环，破碎战争爆发。黑刀之夜的真相至今有争议：玛莉卡可能暗中支持，因为这是她“弑神计划”的关键一环。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>💥 破碎战争 · 半神的哀歌</span><span>▼</span></div><div class="timeline-detail">法环碎裂，半神们各自持有大卢恩，为争夺艾尔登之王的位置展开残酷战争。罗德尔保卫战：半神联军围攻王城罗德尔，恶兆王蒙葛特挣脱枷锁，化名“恶兆妖鬼”玛尔基特，亲自出战，先击败联军先锋葛孚亚，更在战场上正面压制了号称最强的拉塔恩。蒙格趁机劫走米凯拉，玛莲妮亚退出联军南下寻找，与拉塔恩在盖利德决战。艾奥尼亚战争：玛莲妮亚与拉塔恩一对一决斗，不敌时拔掉金针，绽放猩红之花，猩红能量爆炸，将整个盖利德腐化成毒沼。拉塔恩被严重侵蚀发疯，成为食尸野兽；玛莲妮亚昏迷，被尊腐骑士芬雷独自拖回圣树。火山官邸亵渎：拉卡德退守火山，被王城军围攻。他主动被远古大蛇吞噬，两者融合成为“亵渎君王”，失去人性，成立叛律者联盟吞噬同胞。战争没有赢家，交界地沦为废土。</div></div>
+                <div class="timeline-item"><div class="timeline-header"><span>🔥 褪色者归来 · 弑神终章</span><span>▼</span></div><div class="timeline-detail">双指为了修复法环，复活了远古被驱逐的褪色者，引导他们收集大卢恩。然而这背后是玛莉卡真正的计划：让褪色者烧毁黄金树、释放命定之死、最终杀死拉达冈和艾尔登兽，彻底推翻无上意志的统治。玩家扮演的褪色者历经艰险，击败所有半神，在梅琳娜（火种少女）的帮助下点燃火焰大锅烧毁黄金树，进入天空之城法姆亚兹拉，击败黑剑玛利喀斯释放死亡卢恩，最终进入黄金树内部击败拉达冈和艾尔登兽。根据收集的修复卢恩，玩家可以选择不同的结局：修复法环维持现状、将死诞者纳入律法、抹去神的人性、让所有生命遭受诅咒、与菈妮远赴群星、或接受癫火燃烧一切。玛莉卡的夙愿是让自由意志回归众生，她的弑神计划牺牲了无数生命，但最终赋予了褪色者选择的权利。</div></div>
+            </div>
+        </div>
+
+        <!-- ================= 关键人物列表（12个） ================= -->
+        <div id="charactersPage" class="page">
+            <button class="back-btn" data-back="home">← 返回歌谣之始</button>
+            <h1>👑 英雄诗篇 · 十二位改写命运者</h1>
+            <div class="char-grid">
+                <div class="char-card important" data-char="marika"><img src="https://img0.baidu.com/it/u=1540117917,289585879&fm=253&fmt=auto&app=138&f=JPEG?w=608&h=342" alt="玛莉卡"><strong>玛莉卡</strong><p>永恒女王 · 黄金树之母</p></div>
+                <div class="char-card important" data-char="radagon"><img src="https://i2.hdslb.com/bfs/archive/68978452cae4b5cbe14dce70c7615df54095dc7a.png" alt="拉达冈"><strong>拉达冈</strong><p>红发英雄 · 律法之影</p></div>
+                <div class="char-card important" data-char="godfrey"><img src="https://i0.hdslb.com/bfs/new_dyn/a5d60cc354e861c58e5a53b43201f710385622596.jpg@1192w.webp" alt="葛弗雷"><strong>葛弗雷</strong><p>初始王 · 褪色者之父</p></div>
+                <div class="char-card important" data-char="godwyn"><img src="https://bkimg.cdn.bcebos.com/pic/34fae6cd7b899e510fb3e1909cffce33c895d043a7a4" alt="葛德文"><strong>葛德文</strong><p>黄金王子 · 死王子</p></div>
+                <div class="char-card important" data-char="radahn"><img src="https://i0.hdslb.com/bfs/archive/8a4cca393166090d4ed164df77bdac099d24de1a.jpg" alt="拉塔恩"><strong>拉塔恩</strong><p>碎星将军 · 重力英雄</p></div>
+                <div class="char-card important" data-char="rykard"><img src="https://bkimg.cdn.bcebos.com/pic/5d6034a85edf8db1cb1346fd7f75ca54564e9258de56" alt="拉卡德"><strong>拉卡德</strong><p>亵渎君王 · 大蛇之胃</p></div>
+                <div class="char-card important" data-char="morgott"><img src="https://i0.hdslb.com/bfs/archive/01e799e3feca90ecfa39a8a14e9ef728a1325dff.jpg" alt="蒙葛特"><strong>蒙葛特</strong><p>恶兆王 · 末代王</p></div>
+                <div class="char-card important" data-char="mohg"><img src="https://i1.hdslb.com/bfs/archive/d8c3c68fa8e4305c57c0498d68ac8223bcffea11.jpg" alt="蒙格"><strong>蒙格</strong><p>鲜血君王 · 真实之母信徒</p></div>
+                <div class="char-card important" data-char="ranni"><img src="https://img0.baidu.com/it/u=1595068654,1586182510&fm=253&app=138&f=JPEG?w=1422&h=800" alt="菈妮"><strong>菈妮</strong><p>月之公主 · 群星引路人</p></div>
+                <div class="char-card important" data-char="miquella"><img src="https://gao7pic.gao7.com/ac98ddd4-4759-4aa3-81ee-e027e137efb2.jpg?x-bce-process=image/resize,m_lfit,w_550" alt="米凯拉"><strong>米凯拉</strong><p>纯金之子 · 永眠者</p></div>
+                <div class="char-card important" data-char="malenia"><img src="https://img2.baidu.com/it/u=1612442480,1684610776&fm=253&app=138&f=JPEG?w=800&h=1425" alt="玛莲妮亚"><strong>玛莲妮亚</strong><p>女武神 · 腐败之花</p></div>
+                <div class="char-card important" data-char="melina"><img src="https://i0.hdslb.com/bfs/archive/f40e1e90233c909cfde6926a995a9103bd297d55.jpg" alt="梅琳娜"><strong>梅琳娜</strong><p>火种少女 · 烧树者</p></div>
+            </div>
+        </div>
+
+        <!-- ================= 主要事件（7个，每段约500字） ================= -->
+        <div id="eventsPage" class="page">
+            <button class="back-btn" data-back="home">← 返回歌谣之始</button>
+            <h1>⚔️ 大事件录 · 命运转折的瞬间</h1>
+            <div class="event-card"><img src="https://www.yxila.com/data/attachment/portal/202409/24/17271468049037.jpg" alt="黑刀之夜"><div class="event-content"><h3>🔪 黑刀之夜</h3><p>菈妮联合黑刀刺客，从黑剑玛利喀斯处窃取死亡卢恩，锻造出黑刀。在一个没有月光的夜晚，黑刀刺客同时袭击多名半神，首要目标是“黄金”葛德文。葛德文被刺身亡，由于死亡卢恩不完全，他变成了灵魂死亡而肉体不死的“死王子”。他的尸体被埋葬在深根底层的大树根下，死亡诅咒通过树根系统污染了整个归树墓地，产生了大量死诞者——他们无法死亡也无法归树，成为扭曲的不死怪物。这一事件直接导致了艾尔登法环出现裂痕，玛莉卡趁机砸碎法环，破碎战争爆发。同时，菈妮用同一把黑刀杀死了自己的肉体，将灵魂转移到人偶中，彻底摆脱了双指的控制。黑刀刺客后来大多被追杀灭口，仅剩少数幸存，有的被双指控制反过来刺杀菈妮。黑刀之夜的真相至今是最大的争议点之一：许多迹象表明玛莉卡可能暗中支持甚至策划了这场阴谋，因为葛德文之死和死亡卢恩的释放是她“弑神计划”的关键环节。</p></div></div>
+            <div class="event-card"><img src="https://i0.hdslb.com/bfs/archive/6e295e281a8f7fd3b9243415ff0261520aade0ca.jpg" alt="罗德尔保卫战"><div class="event-content"><h3>🏰 罗德尔保卫战</h3><p>破碎战争初期，半神联军（拉塔恩、拉卡德、玛莲妮亚、葛瑞克等）围攻王城罗德尔，企图觐见玛莉卡。王城缺乏强有力的领袖，被囚禁在下水道的恶兆之子蒙葛特站出来，化名“恶兆妖鬼”玛尔基特，率领王城军抵抗。他先击败了联军先锋“接肢”葛孚亚，又在战场上亲自压制了号称最强的拉塔恩。此时鲜血君王蒙格趁机潜入圣树，劫走了米凯拉，玛莲妮亚得知后立即退出联军返回圣树。联军内部分裂，葛瑞克逃亡史东薇尔城，拉卡德和拉塔恩退守领地。蒙葛特成功保卫了王城，成为末代王，他拒绝修复法环，只是守护黄金树不被任何人进入。这场战争奠定了蒙葛特“末代王”的地位，也标志着半神无法击败黄金树。蒙葛特对黄金树的忠诚近乎偏执，他诅咒一切，包括自己身上的恶兆，却仍守护着抛弃他的王城。</p></div></div>
+            <div class="event-card"><img src="https://i1.hdslb.com/bfs/archive/74a8566845422ad847de501b254de2d9c96c46ee.jpg" alt="艾奥尼亚战争"><div class="event-content"><h3>🌸 艾奥尼亚战争</h3><p>玛莲妮亚得知米凯拉被蒙格劫走后，误以为拉塔恩与此事有关（因为蒙格趁机从联军中脱离，而拉塔恩是联军领袖之一），于是南下盖利德向拉塔恩宣战。尊腐骑士与红狮子骑士展开血腥厮杀，最终玛莲妮亚与拉塔恩一对一决斗。玛莲妮亚不敌拉塔恩，在绝望中拔出了压制体内猩红腐败的金针，第三次绽放猩红之花（腐败之神的完全释放）。猩红能量爆炸，将整个盖利德地区腐化成猩红毒沼，植物变异，生物腐败。拉塔恩被严重侵蚀，失去理智成为野兽，在沙滩上游荡，吞食尸体；玛莲妮亚昏迷不醒，被尊腐骑士芬雷独自一人拖回圣树，沿途历经千辛万苦。此战后，破碎战争再无决定性胜利者。艾奥尼亚战争是破碎战争中最惨烈的一役，也是最具有象征意义的一役：腐败与力量的对决最终两败俱伤，交界地再无希望。</p></div></div>
+            <div class="event-card"><img src="https://q0.itc.cn/images01/20240522/dcc0124a74204348a6d60278bf2a2758.png" alt="火山官邸亵渎"><div class="event-content"><h3>🔥 火山官邸亵渎</h3><p>拉卡德在罗德尔保卫战后退守火山官邸，王城军围攻，战事陷入僵持。拉卡德意识到仅凭自身力量无法击败黄金树，于是决定主动被远古大蛇吞噬。大蛇是格密尔火山亵渎能量的产物，拥有吞噬一切并融合力量的能力。拉卡德与大蛇融合后，变成了“亵渎君王”拉卡德（大蛇形态），他失去了大部分人性，只保留了“吞噬神祇”的贪婪欲望。他成立了叛律者联盟，招募褪色者猎杀同胞，并承诺给予力量。实际上被招募的战士最终都会被拉卡德吞噬，成为他力量的一部分。火山官邸从此成为反黄金树的据点，拉卡德等待着有一天能吞下艾尔登兽。亵渎的本质是回归生命熔炉的原始状态，与叁指的癫火有相似之处，但更偏向于生命本能。拉卡德在融合过程中，他的家人（如塔妮丝）仍留在身边，试图唤醒他的人性，但最终失败。</p></div></div>
+            <div class="event-card"><img src="https://img0.baidu.com/it/u=1452199682,3765198605&fm=253&fmt=auto&app=138&f=JPEG?w=933&h=800" alt="米凯拉眠茧"><div class="event-content"><h3>🌳 米凯拉眠茧</h3><p>米凯拉为了创建一个包容所有被黄金树排斥的种族（白金之子、混种、结晶人等）的新律法，用自己的鲜血浇灌圣树，希望圣树能够成长为一颗新的黄金树。然而圣树生长畸形，米凯拉意识到需要原始之血的力量。他故意被鲜血君王蒙格掳走，进入一个巨大的眠茧，让蒙格不断向他注入真实之母的咒血，以让自己变成新的生命熔炉，从而诞生“丰饶律法”。蒙格在诺克隆恩附近的古王朝遗迹建立了蒙格温王朝，自封鲜血君王，等待米凯拉苏醒。然而米凯拉始终沉睡，他的梦境化身托莉娜偶尔在交界地现身，通过催眠传播教义。米凯拉的计划是交界地未来最大的变数。如果他能成功苏醒，带着丰饶律法回归，可能创造一个真正包容一切的新世界。这也是DLC《黄金树幽影》的核心内容。</p></div></div>
+            <div class="event-card"><img src="https://i1.hdslb.com/bfs/archive/88b7e87941fbfd4dc8fa09fd8bcd49718d3f0989.jpg" alt="巨人战争"><div class="event-content"><h3>🔥 巨人战争</h3><p>葛弗雷率领黄金军队北伐巨人，巨人族使用恶神火焰抵御。黄金军队最终击败巨人，仅留一只火焰巨人在火焰大锅看守，以防止火焰复燃。玛莉卡深知火焰可以烧毁黄金树，因此留下后门：只有“火种少女”才能点燃大锅，从而进入天空之城释放命定之死。这是弑神计划的关键一步，也是后来梅琳娜牺牲自己烧树的原因。巨人的火焰是生命熔炉原初力量的一部分，即使黄金律法也无法彻底熄灭。火焰大锅的存在成为黄金树最大的威胁，也是玛莉卡留给褪色者的唯一希望。</p></div></div>
+            <div class="event-card"><img src="https://i2.hdslb.com/bfs/archive/2d9c0fa62b4a646536e55908799137909381a830.jpg" alt="古龙战争"><div class="event-content"><h3>⚔️ 古龙战争</h3><p>古龙因不满黄金树文明取代它们成为新秩序，袭击罗德尔王城。葛德文英勇作战，与古龙弗尔桑克斯化敌为友。战后黄金树文明允许古龙信仰存在，古龙开始与人类共处，部分人类学习古龙祷告，王城也出现了“龙装大树守卫”。古龙战争的意义在于：黄金树文明第一次承认了外来信仰的合法性。古龙作为上一代艾尔登法环的持有者，它们的知识被黄金树文明吸收，红雷被转化为黄雷，成为王城骑士的标志。葛德文与弗尔桑克斯的友谊成为龙树联盟的基石，也为后来葛德文的悲剧埋下了伏笔。</p></div></div>
+        </div>
+
+        <!-- ================= 结局抉择（6种，每段约500字） ================= -->
+        <div id="endingsPage" class="page">
+            <button class="back-btn" data-back="home">← 返回歌谣之始</button>
+            <h1>🌙 结局抉择 · 六条道路，六个世界</h1>
+            <div class="ending-panel"><img src="https://i0.hdslb.com/bfs/archive/a208240512befebd3232a58cbe4322f3ca21eef1.jpg" alt="衰颓时代"><div class="ending-content"><div class="ending-title"><span>🔹 衰颓时代</span><span>▼</span></div><div class="ending-detail">不使用任何修复卢恩，直接修复艾尔登法环。黄金律法恢复，但法环上仍然留有裂痕，交界地继续处于衰败和破碎中。没有改变任何现状，世界依旧在缓慢下沉。这个结局代表“维持原样，放任自流”。它既没有解决死诞者问题，也没有改善黄金律法的缺陷，只是暂时延续了现状。玩家成为艾尔登之王，但面对的仍是一个满目疮痍的世界。这是最平庸的结局，也是大多数褪色者可能会选择的道路——不求有功但求无过。然而，维持现状真的比改变更安全吗？裂痕不会自行愈合，衰颓只会加速。</div></div></div>
+            <div class="ending-panel"><img src="https://t13.baidu.com/it/u=1896222974,3653733996&fm=225&app=113&f=JPEG?w=3456&h=2160&s=8FD0EC4C4AAB937E0261C88F0100C0C1" alt="潜藏者时代"><div class="ending-content"><div class="ending-title"><span>🔸 潜藏者时代</span><span>▼</span></div><div class="ending-detail">使用死王子修复卢恩（菲雅线获得）。将死诞者（Those Who Live in Death）纳入黄金律法，使死亡回归交界地。死诞者不再是错误，而是被合法承认的存在。然而他们仍然潜藏在黑暗中，不被大多数生物接受。结局名称暗示他们将成为“潜藏者”。菲雅完成与葛德文的死眠，产下修复卢恩。这个结局让死亡重新成为生命的一部分，但死诞者与生者的矛盾并未消失，只是从律法上被认可。它是一种无奈的妥协：死亡是平等的，但生者与死者之间仍隔着无法逾越的深渊。潜藏者时代不是救赎，而是对死亡事实的承认。</div></div></div>
+            <div class="ending-panel"><img src="https://img1.baidu.com/it/u=3900591039,2843692366&fm=253&app=138&f=JPEG?w=1422&h=800" alt="律法时代"><div class="ending-content"><div class="ending-title"><span>🔹 律法时代</span><span>▼</span></div><div class="ending-detail">使用金面具的完美律法修复卢恩。这个修复抹去了神（玛莉卡/拉达冈）的人性，使黄金律法变成绝对理性的秩序，排除所有外在神祇干扰。世界将按照严密的规则运行，不再有神的任性，但也失去了自由意志。金面具在推导出“拉达冈就是玛莉卡”后创造此卢恩。这个结局代表纯粹理性与秩序的胜利，类似于无上意志最初期望的绝对控制。但是，一个没有神性任性、也没有自由意志的世界，还是“交界地”吗？法律成为唯一的道德，而道德本身被程序化。律法时代是冰冷却完美的秩序。</div></div></div>
+            <div class="ending-panel"><img src="https://i0.hdslb.com/bfs/archive/d67afac82125790682ba0c5575d4ee1d5548909b.jpg" alt="绝望时代"><div class="ending-content"><div class="ending-title"><span>🔸 绝望时代</span><span>▼</span></div><div class="ending-detail">使用食粪者的忌讳诅咒修复卢恩。让所有生命及其后代遭受恶兆诅咒（畸角、尾、翼等百相特征）。食粪者认为这样实现了“人人平等”——既然他自己被诅咒，就要所有人都被诅咒。这是最压抑、最绝望的结局，交界地沦为诅咒蔓延之地。所有生命都变得畸形，文明倒退到蛮荒时代。食粪者以这种扭曲的方式实现了他的“平等”，但没有人会感谢他。绝望时代不是赎罪，而是同归于尽。在诅咒中，所有生命都变成怪物，没有高贵与低贱之分，只有永恒的扭曲。</div></div></div>
+            <div class="ending-panel"><img src="https://i0.hdslb.com/bfs/archive/09a0eb0a4e340c1869b5bbd5156db3315fc4d0dd.png" alt="群星时代"><div class="ending-content"><div class="ending-title"><span>✨ 群星时代</span><span>▼</span></div><div class="ending-detail">完成菈妮的支线，选择召唤菈妮。她会将艾尔登法环带离交界地，与褪色者一同前往群星，开启千年旅途。黄金律法消失，交界地不再有神祇的统治，众生自生自灭。菈妮的暗月引领着新的秩序，象征自由与未知。这是唯一一个神与王共同离开的结局。交界地失去了法环，也失去了外神干涉，回归到一种原始的自然状态。菈妮和褪色者在星空中寻找新的意义，留下交界地自己演化。这是最具有浪漫主义色彩的结局，也是许多玩家最喜欢的结局。但是，自由也是有代价的——没有神的世界，凡人真的能自立吗？</div></div></div>
+            <div class="ending-panel"><img src="https://i0.hdslb.com/bfs/archive/7ba1340bb92a30aa93edca1a7f1cd80ca586c45a.jpg" alt="癫火之王"><div class="ending-content"><div class="ending-title"><span>🔥 癫火之王</span><span>▼</span></div><div class="ending-detail">接受叁指的癫火后，点燃黄金树，烧毁一切。主角成为癫火之王，用黄色火焰焚烧交界地所有的生命和物质，使一切回归生命熔炉的混沌状态。叁指认为生命被分裂是错误的，只有回归整体才是真理。梅琳娜会发誓追杀主角。这是最极端的“毁灭与重启”结局，所有生命、文明、历史全部化为灰烬，只剩下癫火燃烧。在这个结局中，玩家选择成为世界的终结者，而非拯救者。癫火之王不是王，而是末日本身。所有的痛苦、所有的挣扎、所有的爱恨，都在火焰中消融，回归最初的无。</div></div></div>
+        </div>
+
+        <!-- ================= 角色详情页（12个，每段文字大幅扩充） ================= -->
+        <div id="detail-marika" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://img0.baidu.com/it/u=1540117917,289585879&fm=253&fmt=auto&app=138&f=JPEG?w=608&h=342" alt="玛莉卡"><div><div class="detail-title">🌙 永恒女王 · 玛莉卡</div><div class="detail-subtitle">“神性与人性的撕裂者”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>永恒女王、黄金树女神、稀人神祇、艾尔登法环容器</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>玛莉卡表面上是黄金律法的建立者和守护者，内心深处却憎恨成为无上意志的傀儡。她追求自由意志，秘密策划“弑神计划”，不惜牺牲整个黄金树文明、自己的子嗣乃至自身，只为让褪色者推翻无上意志，将自由还给交界地众生。她认为：神不应该被神性禁锢，人也不应该被神统治。她是秩序的建立者，也是秩序的毁灭者。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>石槌（砸碎法环）、艾尔登法环碎片、拉达冈的肖像</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>玛莉卡出身于阴影之地的稀人族，被双指选为神祇。她以影子野兽玛利喀斯击败宵色眼眸女王，封印命定之死，建立黄金律法。她与葛弗雷生下三子（葛德文、蒙葛特、蒙格），又分裂出另一半人格拉达冈。她将葛弗雷等战士放逐为褪色者，实为保存他们的灵魂备份。她与拉达冈自交生下米凯拉和玛莲妮亚。在黑刀之夜后，她故意砸碎艾尔登法环，被双指囚禁于黄金树内，但依然通过赐福指引褪色者完成弑神计划。最终，褪色者击败拉达冈和艾尔登兽，玛莉卡的夙愿得以实现。玛莉卡的一生充满矛盾：她赋予生命，也剥夺生命；她创造黄金律法，也将其粉碎。她是交界地最伟大也最悲剧的人物。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    玛莉卡 -->|另一半| 拉达冈
+    玛莉卡 -->|第一任丈夫| 葛弗雷
+    玛莉卡 -->|子嗣| 葛德文
+    玛莉卡 -->|子嗣| 蒙葛特
+    玛莉卡 -->|子嗣| 蒙格
+    玛莉卡 -->|自交而生| 米凯拉
+    玛莉卡 -->|自交而生| 玛莲妮亚
+    玛莉卡 -->|影子野兽| 黑剑玛利喀斯
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-radagon" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://i2.hdslb.com/bfs/archive/68978452cae4b5cbe14dce70c7615df54095dc7a.png" alt="拉达冈"><div><div class="detail-title">🔨 红发英雄 · 拉达冈</div><div class="detail-subtitle">“秩序之影，律法之囚”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>红发英雄、第二代艾尔登之王、黄金律法的化身</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>拉达冈是玛莉卡“神性”的具现，他坚信黄金律法的完美与永恒。他试图修复法环的裂痕，对抗玛莉卡的人性反叛。他深爱蕾娜菈却因职责抛弃她，他尊重黄金律法基本主义，最终在黄金树内阻挡褪色者，战死。拉达冈没有自己的欲望，他只为秩序而存在。他是神性的囚徒，也是黄金律法最忠诚的卫士。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>拉达冈的锤子（用于修复法环）、大卢恩、蕾娜菈的琥珀卵</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>拉达冈是玛莉卡的另一半人格，拥有红发（被认为是火焰巨人的诅咒，也可能暗示猩红腐败感染）。他率领黄金军发动利耶尼亚战争，与满月女王蕾娜菈相遇并相爱，婚后生下三位半神：拉塔恩、拉卡德、菈妮。然而玛莉卡的计划需要他回到王城，于是他无情地抛弃了蕾娜菈，留下琥珀卵作为补偿。回到王城后，他与玛莉卡“自交”生下了孪生神人米凯拉和玛莲妮亚。在破碎战争末期，他试图修复法环，在黄金树内与褪色者决斗，最终战死。拉达冈的一生是悲剧的：他爱过，却被职责剥夺；他试图修复，却被另一个自己背叛。他不是坏人，他只是秩序的傀儡。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    拉达冈 -->|另一半| 玛莉卡
+    拉达冈 -->|前妻| 蕾娜菈
+    拉达冈 -->|子嗣| 拉塔恩
+    拉达冈 -->|子嗣| 拉卡德
+    拉达冈 -->|子嗣| 菈妮
+    拉达冈 -->|自交而生| 米凯拉
+    拉达冈 -->|自交而生| 玛莲妮亚
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-godfrey" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://i0.hdslb.com/bfs/new_dyn/a5d60cc354e861c58e5a53b43201f710385622596.jpg@1192w.webp" alt="葛弗雷"><div><div class="detail-title">🦁 初始王 · 葛弗雷</div><div class="detail-subtitle">“战士之王，褪色者之祖”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>初始艾尔登之王、蛮荒地王者、首位褪色者</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>葛弗雷是纯粹的战士，他追求战斗的荣耀，同时忠诚于玛莉卡的意志。被剥夺赐福后，他从未怨恨，只求与强者一战。他的最终战是对褪色者成为新王的最后考验。葛弗雷代表的是原始的力量与荣耀，他不问为什么而战，只问与谁而战。他的忠诚是绝对的，他的战意是永恒的。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>葛弗雷的战斧、野兽宰相瑟洛修（黄金狮子灵体）</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>葛弗雷原名荷莱露，是蛮荒地的酋长。被玛莉卡选为王后，他改名葛弗雷，率领熔炉骑士与圆桌英雄发动征服战争：北伐巨人封印火焰大锅，南征风暴王踏平史东薇尔，西征古龙并与之结盟。统一交界地后，玛莉卡突然剥夺所有战士的赐福，将他们驱逐出境，成为“褪色者”。葛弗雷死于远方，灵魂被备份在黄金树中。在破碎战争末期，他被复活，在黄金树入口等待玩家，卸下野兽宰相瑟洛修，恢复荷莱露之名，进行最后的决斗。这场决斗没有阴谋，没有诡计，只有两个战士用武器对话。葛弗雷倒下了，但他含笑而终，因为他找到了值得一战的人。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    葛弗雷 -->|配偶| 玛莉卡
+    葛弗雷 -->|子嗣| 葛德文
+    葛弗雷 -->|子嗣| 蒙葛特
+    葛弗雷 -->|子嗣| 蒙格
+    葛弗雷 -->|抑制野兽| 瑟洛修
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-godwyn" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://bkimg.cdn.bcebos.com/pic/34fae6cd7b899e510fb3e1909cffce33c895d043a7a4" alt="葛德文"><div><div class="detail-title">⚜️ 黄金王子 · 葛德文</div><div class="detail-subtitle">“死王子的诅咒”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>黄金王子、死王子、古龙之友</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>生前为黄金树文明的荣耀而战，与古龙结盟；死后成为死诞者的源头，在诅咒中无声地影响着交界地。葛德文生前是完美的继承人，死后却成为最大的悲剧。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>黑刀碎片、死王子的修复卢恩</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>葛德文是葛弗雷与玛莉卡最完美的儿子，被尊为“黄金”。他英武勇猛，在古龙战争中与古龙弗尔桑克斯化敌为友，为黄金树文明赢得了龙族盟友。他是王座的第一继承人。然而在黑刀之夜，黑刀刺客用偷来的死亡卢恩将他刺杀。由于命定之死不全，他的灵魂死亡而肉体不灭，成为“死王子”。他的尸体被埋葬于深根底层的大树根下，死亡诅咒通过树根污染了归树系统，产生了死诞者。葛德文之死是法环破碎的直接导火索。葛德文没有墓碑，他的尸体成为整个交界地的坟墓。死诞者是他的哀鸣，也是他的控诉。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    葛德文 -->|父亲| 葛弗雷
+    葛德文 -->|母亲| 玛莉卡
+    葛德文 -->|挚友| 弗尔桑克斯
+    葛德文 -->|死亡关联| 菲雅
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-radahn" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://i0.hdslb.com/bfs/archive/8a4cca393166090d4ed164df77bdac099d24de1a.jpg" alt="拉塔恩"><div><div class="detail-title">💪 碎星将军 · 拉塔恩</div><div class="detail-subtitle">“重力魔法的大英雄”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>碎星将军、红狮子将军、最强半神</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>拉塔恩崇拜父亲拉达冈和葛弗雷，渴望成为最强的战士。他学习重力魔法，不仅是为了战斗，更是为了能够继续与他心爱的瘦弱战马一同驰骋。他镇压群星，守护瑟利亚镇，直到被腐败侵蚀发疯。拉塔恩的悲剧在于：最强的战士最终被腐败蚕食，但仍然保持着最后的尊严。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>拉塔恩的大刀、红狮子骑士团徽章</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>拉塔恩是拉达冈与蕾娜菈的长子，天生红发，力大无穷。他少年时前往瑟利亚镇，从白王处习得重力魔法，从此以重力术压制群星，阻止陨石坠落，保护了瑟利亚镇。在破碎战争中，他是联军最强的战士。艾奥尼亚战争中，他与玛莲妮亚决战，不敌其猩红腐败，被严重侵蚀后发疯，在盖利德的荒原上游荡，吞食尸体。他的红狮子骑士仍守护着他，举行战斗祭典，希望给他一个光荣的死亡。拉塔恩的故事是关于“忠诚”的：对父亲的忠诚、对战友的忠诚、对使命的忠诚。即使疯了，他依然没有忘记压制群星的责任。碎星者，亦是被碎之星。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    拉塔恩 -->|父亲| 拉达冈
+    拉塔恩 -->|母亲| 蕾娜菈
+    拉塔恩 -->|弟弟| 拉卡德
+    拉塔恩 -->|妹妹| 菈妮
+    拉塔恩 -->|宿敌| 玛莲妮亚
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-rykard" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://bkimg.cdn.bcebos.com/pic/5d6034a85edf8db1cb1346fd7f75ca54564e9258de56" alt="拉卡德"><div><div class="detail-title">🐍 亵渎君王 · 拉卡德</div><div class="detail-subtitle">“大蛇之胃，永恒饥渴”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>亵渎君王、火山官邸判官、叛律者联盟创立者</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>拉卡德憎恨黄金树，认为神祇抛弃了半神。他决心亵渎神明，吞噬一切，最终成为贪婪的大蛇。拉卡德代表了绝望的反抗：既然无法战胜神，那就变成吞噬神的怪物。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>亵渎兽爪、大蛇的追忆</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>拉卡德是拉达冈与蕾娜菈的次子，在黄金树文明中担任司法官和拷问官。破碎战争中，他参与罗德尔保卫战，后退守火山官邸。当王城军围攻时，他主动被远古大蛇吞噬，两者融合成为“亵渎君王”。他失去了大部分人性，只剩下吞噬神祇的欲望。他成立叛律者联盟，招募褪色者猎杀同胞，实则将他们喂给大蛇。他的妻子塔妮丝仍留在身边试图唤醒他，但已无可能。拉卡德的悲剧在于：他试图用亵渎来反抗秩序，却最终被亵渎本身吞噬。大蛇没有思想，只有饥饿。拉卡德的意志在大蛇的胃中慢慢消失，只剩下一句口号：“亵渎神明！”</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    拉卡德 -->|父亲| 拉达冈
+    拉卡德 -->|母亲| 蕾娜菈
+    拉卡德 -->|哥哥| 拉塔恩
+    拉卡德 -->|妹妹| 菈妮
+    拉卡德 -->|融合| 大蛇
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-morgott" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://i0.hdslb.com/bfs/archive/01e799e3feca90ecfa39a8a14e9ef728a1325dff.jpg" alt="蒙葛特"><div><div class="detail-title">⚔️ 恶兆王 · 蒙葛特</div><div class="detail-subtitle">“黄金树的忠犬”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>恶兆王、末代王、恶兆妖鬼</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>蒙葛特出生时长满恶兆犄角，被遗弃于王城下水道，却比任何人都忠诚于黄金树。他至死守护王城，不求回报。他的忠诚是他唯一的自我。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>恶兆王的诅咒、王城罗德尔钥匙</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>蒙葛特是葛弗雷与玛莉卡之子，与孪生弟弟蒙格同为恶兆之子。他被囚禁于王城下水道，却从未憎恨。破碎战争爆发后，他挣脱锁链，化名“恶兆妖鬼”玛尔基特，率领王城军抵抗半神联军。他先击败联军先锋葛孚亚，又在战场上正面压制了最强半神拉塔恩。联军因蒙格劫走米凯拉而分裂，王城得以保全。他成为末代王，独自守护黄金树，直到被褪色者击败。临终前，他喃喃自语：“黄金树的忠犬……”蒙葛特是游戏中最悲伤的角色之一。他被抛弃、被诅咒，却仍然爱着那个抛弃他的世界。他的血是黑色的，但他的心是金色的。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    蒙葛特 -->|父亲| 葛弗雷
+    蒙葛特 -->|母亲| 玛莉卡
+    蒙葛特 -->|孪生弟弟| 蒙格
+    蒙葛特 -->|守护| 黄金树
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-mohg" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://i1.hdslb.com/bfs/archive/d8c3c68fa8e4305c57c0498d68ac8223bcffea11.jpg" alt="蒙格"><div><div class="detail-title">🩸 鲜血君王 · 蒙格</div><div class="detail-subtitle">“真实之母的狂信徒”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>鲜血君王、蒙格温王朝之主</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>蒙格拥抱恶兆诅咒，信奉外在神祇“真实之母”，希望成为新神米凯拉的伴侣，通过鲜血诅咒建立新的王朝。他是被遗弃者试图成为主人的故事。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>蒙格的矛、纯血勋章</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>蒙格是蒙葛特的孪生弟弟，同样被恶兆诅咒。但他没有像哥哥那样忠诚，而是拥抱诅咒，信奉真实之母，掌握咒血与血焰力量。在罗德尔保卫战中，他趁机潜入圣树，将米凯拉从眠茧中劫走，带至诺克隆恩附近的古王朝遗迹，建立蒙格温王朝。他不断向米凯拉的眠茧注入咒血，希望米凯拉醒来成为新神，自己则做艾尔登之王。他广招信徒，用鲜血诅咒感染他人，最终被褪色者击败。蒙格不是纯粹的反派，他只是一个被世界遗弃后选择报复的人。鲜血是他的语言，诅咒是他的王国。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    蒙格 -->|父亲| 葛弗雷
+    蒙格 -->|母亲| 玛莉卡
+    蒙格 -->|孪生哥哥| 蒙葛特
+    蒙格 -->|劫持| 米凯拉
+    蒙格 -->|信奉| 真实之母
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-ranni" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://img0.baidu.com/it/u=1595068654,1586182510&fm=253&app=138&f=JPEG?w=1422&h=800" alt="菈妮"><div><div class="detail-title">🌙 月之公主 · 菈妮</div><div class="detail-subtitle">“自由意志的化身”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>月之公主、神人、黑刀之夜主谋</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>菈妮厌恶黄金律法和双指的控制，追求绝对的自由。她不惜杀死自己的肉身，策划黑刀之夜，最终带领褪色者走向群星时代。菈妮是唯一一个成功反抗神祇意志的人。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>暗月大剑、猎杀指头刀、雪魔女蕾娜的人偶</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>菈妮是拉达冈与蕾娜菈的女儿，被双指选为神人。她跟随雪魔女蕾娜学习暗月魔法，逐渐厌恶黄金律法。她与黑刀刺客合作，从黑剑玛利喀斯处窃取死亡卢恩，打造黑刀。在黑刀之夜，她杀死自己的肉身，将灵魂注入人偶，摆脱双指控制。她引导褪色者杀死拉塔恩，取得猎杀指头刀，最终刺杀双指。在游戏结局，她召唤褪色者，将法环带离交界地，开启群星时代。菈妮的旅程是关于自由的觉醒。她从被选中的神人变成自我选择的人偶，再到群星的引路人。她的冷傲之下，是对命运的不屈。她不需要神，她只需要自己和她的王。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    菈妮 -->|父亲| 拉达冈
+    菈妮 -->|母亲| 蕾娜菈
+    菈妮 -->|哥哥| 拉塔恩
+    菈妮 -->|哥哥| 拉卡德
+    菈妮 -->|影子野兽| 布莱泽
+    菈妮 -->|老师| 雪魔女蕾娜
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-miquella" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://gao7pic.gao7.com/ac98ddd4-4759-4aa3-81ee-e027e137efb2.jpg?x-bce-process=image/resize,m_lfit,w_550" alt="米凯拉"><div><div class="detail-title">🌱 纯金之子 · 米凯拉</div><div class="detail-subtitle">“永眠的救世主”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>最可怕的神人、纯净黄金的提出者、圣树创建者</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>米凯拉希望创造一个没有外在神祇干扰、包容所有边缘种族的新世界。他研究纯净黄金，培育圣树，最终为了获得原始之血而进入眠茧，等待丰饶律法的诞生。米凯拉是交界地最后的希望，也是最深的谜。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>纯净金针、圣树符节、眠茧</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>米凯拉是玛莉卡与拉达冈自交之子，永远保持孩童模样。他憎恨外在神祇，研究纯净黄金，制作金针压制妹妹玛莲妮亚的猩红腐败。他用自己的鲜血灌溉圣树，希望创造新律法。然而圣树畸形生长，他意识到需要原始之血的力量。他故意被鲜血君王蒙格掳走，进入眠茧，让蒙格注入咒血，希望自己成为新的生命熔炉，诞生“丰饶律法”。他在梦境中化为托莉娜，用催眠传播教义。眠茧至今未开，米凯拉的命运仍是谜团。他是最善良的神人，却被迫用最黑暗的方式寻求救赎。他的眠茧是交界地最大的悬念，也是未来的希望。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    米凯拉 -->|父亲| 拉达冈
+    米凯拉 -->|母亲| 玛莉卡
+    米凯拉 -->|孪生妹妹| 玛莲妮亚
+    米凯拉 -->|劫持者| 蒙格
+    米凯拉 -->|另一身份| 托莉娜
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-malenia" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://img2.baidu.com/it/u=1612442480,1684610776&fm=253&app=138&f=JPEG?w=800&h=1425" alt="玛莲妮亚"><div><div class="detail-title">🌸 女武神 · 玛莲妮亚</div><div class="detail-subtitle">“米凯拉的锋刃”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>女武神、腐败女神、尊腐骑士领袖</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>玛莲妮亚被猩红腐败寄生，但以钢铁意志压制腐败，成为米凯拉最锋利的剑，守护哥哥直到最后。她是被诅咒者却永不屈服的象征。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>玛莲妮亚的义手、纯净金针、流水剑</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>玛莲妮亚是米凯拉的孪生妹妹，天生被猩红腐败寄生，失去右臂和左腿。她用黄金义肢代替，师从盲眼剑士学习流水剑法。她自称为“米凯拉的锋刃”，永远守护哥哥。破碎战争中，她南下盖利德与拉塔恩决战，不敌时拔掉金针，绽放猩红之花，将整个盖利德腐化成毒沼。她昏迷不醒，被尊腐骑士芬雷独自拖回圣树。至今仍在圣树沉睡，等待米凯拉的归来。玛莲妮亚的故事是关于“意志”的。腐败侵蚀她的身体，却无法侵蚀她的心。她每一次绽放都是在燃烧自己，但为了保护米凯拉，她愿意一次又一次地燃烧。</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    玛莲妮亚 -->|父亲| 拉达冈
+    玛莲妮亚 -->|母亲| 玛莉卡
+    玛莲妮亚 -->|孪生哥哥| 米凯拉
+    玛莲妮亚 -->|宿敌| 拉塔恩
+    玛莲妮亚 -->|腐败源头| 猩红腐败
+                </pre></div></div>
+            </div>
+        </div>
+        <div id="detail-melina" class="page">
+            <button class="back-btn" data-back="characters">← 返回英雄谱</button>
+            <div class="detail-container">
+                <div class="detail-header"><img src="https://i0.hdslb.com/bfs/archive/f40e1e90233c909cfde6926a995a9103bd297d55.jpg" alt="梅琳娜"><div><div class="detail-title">🔥 火种少女 · 梅琳娜</div><div class="detail-subtitle">“烧树者，谜之灵体”</div></div></div>
+                <div class="detail-section"><h3>称号</h3><p>火种少女、指头女巫、托雷特的前主人</p></div>
+                <div class="detail-section"><h3>核心动机</h3><p>梅琳娜自称“早已死去”，以灵体游荡。她引导褪色者，最终牺牲自己点燃火焰大锅，完成玛莉卡的弑神计划。若褪色者接受癫火，她会发誓追杀。她是交界地最神秘的存在。</p></div>
+                <div class="detail-section"><h3>关键物品</h3><p>灵马托雷特、火焰大锅的钥匙</p></div>
+                <div class="detail-section"><h3>详细事迹</h3><p>梅琳娜的真实身份成谜。她在候王礼拜堂救下被接肢的褪色者，自愿成为指头女巫，给予灵马托雷特。她引导褪色者前往黄金树，讲述交界地的历史。她的左眼紧闭，右眼有三指封印，身体有烧灼痕迹。最终，她点燃火焰大锅，烧毁黄金树，让褪色者进入天空之城释放命定之死。如果玩家接受癫火，她会现身并发誓追杀：“我将为你献上命定之死。”梅琳娜的谜团是游戏最大的留白。她是玛莉卡的女儿？还是宵色眼眸女王的残魂？没有人知道。她只留下一句话：“我想请你把我带到黄金树的树脚。那里，是我的使命开始的地方。”</p></div>
+                <div class="detail-section"><h3>关系图谱</h3><div class="relation-graph"><pre class="mermaid">
+graph TD
+    梅琳娜 -->|提供坐骑| 托雷特
+    梅琳娜 -->|身份推测| 玛莉卡之女
+    梅琳娜 -->|身份推测| 宵色眼眸女王
+    梅琳娜 -->|敌对| 癫火之王
+                </pre></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 灰烬火星粒子系统
+    const canvas = document.getElementById('spark-canvas');
+    let ctx = canvas.getContext('2d');
+    let sparks = [];
+    let w, h;
+    function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; initSparks(); }
+    function initSparks() { sparks = []; let count = Math.min(200, Math.floor(w * h / 6000)); for (let i = 0; i < count; i++) { sparks.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 2.5 + 1, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.7) * 0.4 - 0.3, color: `rgba(${200 + Math.random() * 55}, ${100 + Math.random() * 80}, ${40 + Math.random() * 40}, ${0.3 + Math.random() * 0.4})` }); } }
+    function animateSparks() { if (!ctx) return; ctx.clearRect(0, 0, w, h); for (let s of sparks) { s.x += s.vx; s.y += s.vy; if (s.x < -20) s.x = w + 20; if (s.x > w + 20) s.x = -20; if (s.y < -20) s.y = h + 20; if (s.y > h + 20) s.y = -20; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fillStyle = s.color; ctx.shadowBlur = 6; ctx.shadowColor = 'rgba(200, 80, 30, 0.4)'; ctx.fill(); ctx.shadowBlur = 0; } requestAnimationFrame(animateSparks); }
+    window.addEventListener('resize', () => { resize(); }); resize(); animateSparks();
+
+    // 页面切换逻辑
+    const pageIds = ['homePage','timelinePage','charactersPage','eventsPage','endingsPage',
+        'detail-marika','detail-radagon','detail-godfrey','detail-godwyn','detail-radahn','detail-rykard',
+        'detail-morgott','detail-mohg','detail-ranni','detail-miquella','detail-malenia','detail-melina'];
+    const pages = {};
+    pageIds.forEach(id => { pages[id] = document.getElementById(id); });
+    function showPage(pageId) { for (let key in pages) pages[key].classList.remove('active'); pages[pageId].classList.add('active'); }
+    document.querySelectorAll('.card[data-nav]').forEach(card => { card.addEventListener('click', () => { const t = card.getAttribute('data-nav'); if(t==='timeline') showPage('timelinePage'); else if(t==='characters') showPage('charactersPage'); else if(t==='events') showPage('eventsPage'); else if(t==='endings') showPage('endingsPage'); }); });
+    document.querySelectorAll('.back-btn').forEach(btn => { btn.addEventListener('click', () => { const backTo = btn.getAttribute('data-back'); if(backTo==='home') showPage('homePage'); else if(backTo==='characters') showPage('charactersPage'); }); });
+    const charMap = { 'marika':'detail-marika','radagon':'detail-radagon','godfrey':'detail-godfrey','godwyn':'detail-godwyn','radahn':'detail-radahn','rykard':'detail-rykard','morgott':'detail-morgott','mohg':'detail-mohg','ranni':'detail-ranni','miquella':'detail-miquella','malenia':'detail-malenia','melina':'detail-melina' };
+    document.querySelectorAll('.char-card.important').forEach(card => { card.addEventListener('click', () => { const c = card.getAttribute('data-char'); if (charMap[c]) showPage(charMap[c]); }); });
+    function setupCollapse(sel, detailSel) { document.querySelectorAll(sel).forEach(header => { const detail = header.parentElement.querySelector(detailSel); if(detail) header.addEventListener('click', () => { if(detail.classList.contains('show')){ detail.classList.remove('show'); header.classList.remove('rotated'); } else{ detail.classList.add('show'); header.classList.add('rotated'); } }); }); }
+    setupCollapse('.timeline-header', '.timeline-detail');
+    setupCollapse('.ending-title', '.ending-detail');
+
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { background: 'transparent', primaryColor: '#e5b03c', lineColor: '#b58b3c', textColor: '#eeddcc' } });
+</script>
+</body>
+</html>
